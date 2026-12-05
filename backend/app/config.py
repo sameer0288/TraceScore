@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 1.0
     # a running job whose heartbeat is older than this is treated as crashed and recovered
     job_stale_seconds: int = 180
+    job_max_attempts: int = 3
+    job_backoff_seconds: float = 5.0
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
