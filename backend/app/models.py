@@ -320,3 +320,21 @@ class Job(OrgScoped, Base):
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Review(OrgScoped, Base):
+    """A reviewer's verdict on an evaluation. The AI result is never overwritten: human scores live
+    next to AI scores (EvaluationScore.human_score, Finding.human_decision) and this row keeps history."""
+    __tablename__ = "reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evaluation_id: Mapped[int] = mapped_column(ForeignKey("evaluations.id", ondelete="CASCADE"), index=True)
+    reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    decision: Mapped[str] = mapped_column(String(10))  # approved | rejected
+    feedback: Mapped[str | None] = mapped_column(Text)
+    score_changes: Mapped[dict] = mapped_column(JSON, default=dict)  # {criterion: [ai, human]}
+    finding_changes: Mapped[dict] = mapped_column(JSON, default=dict)  # {finding_id: decision}
+    human_overall_score: Mapped[float | None]
+    human_passed: Mapped[bool | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    reviewer: Mapped[User | None] = relationship()
