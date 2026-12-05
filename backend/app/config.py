@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
     database_url: str = "postgresql+psycopg://tracescore:change-me-locally@localhost:5432/tracescore"
-    jwt_secret: str = "dev-only-secret-change-me"
+    jwt_secret: str = "dev-only-secret-change-me-before-any-deploy"
     jwt_expire_minutes: int = 720
 
     anthropic_api_key: str = ""

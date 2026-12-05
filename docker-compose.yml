@@ -2,7 +2,7 @@ name: tracescore
 
 x-backend-env: &backend-env
   DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-tracescore}:${POSTGRES_PASSWORD:-change-me-locally}@db:5432/${POSTGRES_DB:-tracescore}
-  JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
+  JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-before-any-deploy}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
   LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-3}
