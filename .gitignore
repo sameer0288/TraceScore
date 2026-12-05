@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# local assistant notes
+CLAUDE.md
+.claude/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# editors / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# runtime
+backend/.cache/
+*.log
