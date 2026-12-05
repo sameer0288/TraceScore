@@ -33,6 +33,7 @@ _ensure_database()
 from app.auth import create_token, hash_password  # noqa: E402
 from app.db import Base, SessionLocal, engine, init_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services import regression as _regression  # noqa: E402,F401  (registers job handler)
 from app.models import Organization, Role, User  # noqa: E402
 
 PASSWORD = "Passw0rd!"
