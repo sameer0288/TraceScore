@@ -286,3 +286,37 @@ class Finding(OrgScoped, Base):
     citations: Mapped[list] = mapped_column(JSON, default=list)
     human_decision: Mapped[str | None] = mapped_column(String(10))  # approved | rejected
     human_note: Mapped[str | None] = mapped_column(Text)
+
+
+class Job(OrgScoped, Base):
+    """Background work item, consumed by app.worker with SELECT ... FOR UPDATE SKIP LOCKED.
+
+    Duplicate prevention: a partial unique index allows only one *active* (queued/running) job per
+    idempotency key, e.g. "eval:<conversation>:<config>", so double clicks or overlapping batches
+    cannot evaluate the same conversation twice at once.
+    """
+    __tablename__ = "jobs"
+    __table_args__ = (
+        Index("uq_active_job_key", "org_id", "idempotency_key", unique=True,
+              postgresql_where=text("status IN ('queued', 'running')")),
+        Index("ix_jobs_claim", "status", "run_after"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))  # evaluate | regression
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(12), default="queued")  # queued | running | succeeded | failed | cancelled
+    priority: Mapped[int] = mapped_column(Integer, default=0)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3)
+    run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    idempotency_key: Mapped[str] = mapped_column(String(120))
+    batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    evaluation_id: Mapped[int | None] = mapped_column(ForeignKey("evaluations.id", ondelete="CASCADE"), index=True)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    locked_by: Mapped[str | None] = mapped_column(String(80))
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
