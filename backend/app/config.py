@@ -11,8 +11,10 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 720
 
     anthropic_api_key: str = ""
-    llm_timeout_seconds: float = 60.0
+    llm_timeout_seconds: float = 120.0
     llm_max_retries: int = 3
+    llm_backoff_seconds: float = 2.0  # base for exponential backoff; 0 disables sleeping (tests)
+    mock_latency: bool = True  # mock models sleep a little so latency charts look realistic
 
     embedding_provider: str = "fastembed"  # fastembed | hash
     embedding_dim: int = 384

@@ -1,4 +1,5 @@
 """Database models. Every tenant-owned table carries org_id and is always queried through the request org."""
+import uuid
 from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
@@ -202,3 +203,86 @@ class EvalConfig(OrgScoped, Base):
 
     prompt_version: Mapped[PromptVersion] = relationship()
     criteria_version: Mapped[CriteriaVersion] = relationship()
+
+
+class Evaluation(OrgScoped, Base):
+    """One AI evaluation execution. Stores the exact prompt/criteria version and model used,
+    the validated AI output, the deterministic score, and observability data (tokens, cost, stages)."""
+    __tablename__ = "evaluations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    execution_id: Mapped[str] = mapped_column(String(36), unique=True, default=lambda: str(uuid.uuid4()))
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    config_id: Mapped[int | None] = mapped_column(ForeignKey("eval_configs.id", ondelete="SET NULL"), index=True)
+    prompt_version_id: Mapped[int] = mapped_column(ForeignKey("prompt_versions.id"))
+    criteria_version_id: Mapped[int] = mapped_column(ForeignKey("criteria_versions.id"))
+    provider: Mapped[str] = mapped_column(String(20))
+    model: Mapped[str] = mapped_column(String(60))
+    model_used: Mapped[str | None] = mapped_column(String(60))  # differs from model when fallback kicked in
+    # production evaluations feed dashboards; playground / regression runs never do
+    purpose: Mapped[str] = mapped_column(String(12), default="production", index=True)
+    status: Mapped[str] = mapped_column(String(12), default="queued", index=True)
+    overall_score: Mapped[float | None]
+    passed: Mapped[bool | None]
+    has_violation: Mapped[bool | None]
+    injection_detected: Mapped[bool] = mapped_column(Boolean, default=False)
+    evidence_status: Mapped[str | None] = mapped_column(String(12))  # sufficient | weak | none
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    review_status: Mapped[str] = mapped_column(String(12), default="none")  # none | pending | approved | rejected
+    human_overall_score: Mapped[float | None]
+    human_passed: Mapped[bool | None]
+    result: Mapped[dict | None] = mapped_column(JSON)
+    trace: Mapped[list] = mapped_column(JSON, default=list)
+    error_code: Mapped[str | None] = mapped_column(String(40))
+    error_message: Mapped[str | None] = mapped_column(Text)
+    latency_ms: Mapped[int | None]
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float] = mapped_column(default=0.0)
+    batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    regression_run_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    conversation: Mapped[Conversation] = relationship()
+    config: Mapped[EvalConfig | None] = relationship()
+    prompt_version: Mapped[PromptVersion] = relationship()
+    criteria_version: Mapped[CriteriaVersion] = relationship()
+    scores: Mapped[list["EvaluationScore"]] = relationship(cascade="all, delete-orphan", order_by="EvaluationScore.id")
+    findings: Mapped[list["Finding"]] = relationship(cascade="all, delete-orphan", order_by="Finding.id")
+
+
+class EvaluationScore(OrgScoped, Base):
+    """Per-criterion score. ai_score is what the model said (1-5); human_score is the reviewer's correction."""
+    __tablename__ = "evaluation_scores"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evaluation_id: Mapped[int] = mapped_column(ForeignKey("evaluations.id", ondelete="CASCADE"), index=True)
+    criterion_key: Mapped[str] = mapped_column(String(60), index=True)
+    criterion_name: Mapped[str] = mapped_column(String(120))
+    weight: Mapped[float]
+    ai_score: Mapped[int]
+    ai_percent: Mapped[float]
+    passed: Mapped[bool]
+    human_score: Mapped[int | None]
+    explanation: Mapped[str] = mapped_column(Text)
+    excerpts: Mapped[list] = mapped_column(JSON, default=list)
+    citations: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class Finding(OrgScoped, Base):
+    """Something the evaluation found: a verified/contradicted claim, a policy violation,
+    a prompt-injection attempt, or an output validation problem. Reviewers approve or reject each."""
+    __tablename__ = "findings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evaluation_id: Mapped[int] = mapped_column(ForeignKey("evaluations.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # claim | injection | validation
+    text: Mapped[str] = mapped_column(Text)
+    message_index: Mapped[int | None]
+    verdict: Mapped[str | None] = mapped_column(String(24))
+    policy_violation: Mapped[bool] = mapped_column(Boolean, default=False)
+    category: Mapped[str | None] = mapped_column(String(40), index=True)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    citations: Mapped[list] = mapped_column(JSON, default=list)
+    human_decision: Mapped[str | None] = mapped_column(String(10))  # approved | rejected
+    human_note: Mapped[str | None] = mapped_column(Text)
