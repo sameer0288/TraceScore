@@ -52,7 +52,7 @@ Every account uses the password **`Demo@12345`**.
 - 21 knowledge base documents
 - 104 conversations (plus 60 reference conversations)
 - 5 criteria versions, 9 prompt versions and 15 model configurations
-- 45 completed production evaluations, with 18 human reviews
+- 60 completed production evaluations: about a quarter human-reviewed, the rest of the flagged ones left in the review queue
 - a failed execution, for the observability screens
 - a 20-scenario reference dataset per organization
 - two regression runs: one **blocked**, one passing
