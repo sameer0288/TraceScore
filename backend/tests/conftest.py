@@ -8,8 +8,10 @@ os.environ["EMBEDDING_PROVIDER"] = "hash"
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["MOCK_LATENCY"] = "false"
 os.environ["LLM_BACKOFF_SECONDS"] = "0"
+os.environ["JOB_BACKOFF_SECONDS"] = "0"
 os.environ["MOCK_LATENCY"] = "false"
 os.environ["LLM_BACKOFF_SECONDS"] = "0"
+os.environ["JOB_BACKOFF_SECONDS"] = "0"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
