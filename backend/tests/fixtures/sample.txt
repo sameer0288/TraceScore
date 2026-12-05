@@ -1,0 +1,16 @@
+# id: CALL-1
+# channel: phone
+# agent: Agent A <support_agent.a@test.dev>
+# customer: Dan Brooks
+# subject: Double charge
+[2026-11-02 10:01:12] Agent (Agent A): Thanks for calling, how can I help?
+[2026-11-02 10:01:30] Customer: I was charged twice this month.
+[2026-11-02 10:02:05] Agent: I can see that. A refund will reach you in 5 business days.
+===
+# id: MAIL-7
+# channel: email
+# customer: Ola Berg
+Customer: Hello,
+my router keeps rebooting.
+Thanks
+Agent (Sam): Please try a factory reset.
