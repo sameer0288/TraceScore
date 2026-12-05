@@ -67,3 +67,17 @@ def test_permission_matrix_sane():
     assert all(Role.SUPER_ADMIN in roles for roles in PERMISSIONS.values())
     agent_perms = {p for p, roles in PERMISSIONS.items() if Role.SUPPORT_AGENT in roles}
     assert all(p.endswith(".read") for p in agent_perms)
+
+
+def test_org_settings_update_and_isolation(client, world, db):
+    from app.models import Dataset
+
+    h = world.h(Role.ORG_ADMIN)
+    r = client.patch("/org/settings", json={"gate": {"min_violation_recall": 0.9}, "review_sample_rate": 0.2}, headers=h)
+    assert r.status_code == 200 and r.json()["settings"]["gate"]["min_violation_recall"] == 0.9
+    assert client.patch("/org/settings", json={"gate": {"bogus": 1}}, headers=h).status_code == 422
+    other = Dataset(org_id=world.org_b.id, name="b only")
+    db.add(other)
+    db.commit()
+    assert client.patch("/org/settings", json={"regression_schedule": {"dataset_id": other.id}}, headers=h).status_code == 404
+    assert client.patch("/org/settings", json={"review_sample_rate": 0.5}, headers=world.h(Role.QUALITY_MANAGER)).status_code == 403

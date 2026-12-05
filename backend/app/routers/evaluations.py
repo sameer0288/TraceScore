@@ -113,7 +113,7 @@ def list_evaluations(
 ):
     q = scoped_evaluations(ctx)
     filters = {
-        Evaluation.purpose: purpose, Evaluation.status: status, Evaluation.conversation_id: conversation_id,
+        Evaluation.purpose: None if purpose == "all" else purpose, Evaluation.status: status, Evaluation.conversation_id: conversation_id,
         Evaluation.config_id: config_id, Evaluation.model: model, Evaluation.needs_review: needs_review,
         Evaluation.review_status: review_status, Evaluation.passed: passed, Evaluation.has_violation: has_violation,
         Conversation.channel: channel, Evaluation.batch_id: batch_id,

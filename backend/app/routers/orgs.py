@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import Ctx, current_user, require, require_global
 from app.db import get_db
-from app.models import DEFAULT_ORG_SETTINGS, Organization, Role, User
+from app.models import DEFAULT_ORG_SETTINGS, Dataset, Organization, Role, User
 from app.routers.schemas import OrgOut
 
 router = APIRouter(tags=["organizations"])
@@ -38,9 +38,15 @@ def create_org(body: OrgIn, _: User = Depends(require_global("orgs.manage")), db
     return org
 
 
+class ScheduleIn(BaseModel):
+    dataset_id: int
+    interval_hours: int = Field(default=24, ge=1, le=24 * 30)
+
+
 class SettingsIn(BaseModel):
     gate: dict[str, float] | None = None
     review_sample_rate: float | None = Field(default=None, ge=0, le=1)
+    regression_schedule: ScheduleIn | None = None  # send null to switch scheduled regression off
 
 
 @router.patch("/org/settings", response_model=OrgOut)
@@ -54,6 +60,11 @@ def update_settings(body: SettingsIn, ctx: Ctx = Depends(require("settings.write
         settings["gate"] = {**settings["gate"], **body.gate}
     if body.review_sample_rate is not None:
         settings["review_sample_rate"] = body.review_sample_rate
+    if "regression_schedule" in body.model_fields_set:
+        if body.regression_schedule and not db.scalar(select(Dataset.id).where(
+                Dataset.id == body.regression_schedule.dataset_id, Dataset.org_id == ctx.org_id)):
+            raise HTTPException(404, "Dataset not found")
+        settings["regression_schedule"] = body.regression_schedule.model_dump() if body.regression_schedule else None
     org.settings = settings  # reassign so SQLAlchemy sees the JSON change
     db.commit()
     return org

@@ -167,7 +167,8 @@ def execute_run(db: Session, run: RegressionRun) -> RegressionRun:
 
 
 def create_run(db: Session, org_id: int, dataset_id: int, candidate: EvalConfig, baseline: EvalConfig | None,
-               created_by: int | None, auto_promote: bool = False, triggered_by: str = "manual") -> RegressionRun:
+               created_by: int | None, auto_promote: bool = False, triggered_by: str = "manual",
+               enqueue: bool = True) -> RegressionRun:
     org = db.get(Organization, org_id)
     run = RegressionRun(org_id=org_id, dataset_id=dataset_id, candidate_config_id=candidate.id,
                         baseline_config_id=baseline.id if baseline and baseline.id != candidate.id else None,
@@ -175,7 +176,8 @@ def create_run(db: Session, org_id: int, dataset_id: int, candidate: EvalConfig,
                         auto_promote=auto_promote, triggered_by=triggered_by, created_by=created_by)
     db.add(run)
     db.flush()
-    jobs.enqueue_job(db, org_id, "regression", {"regression_run_id": run.id}, key=f"regression:{run.id}", created_by=created_by)
+    if enqueue:  # the seeder runs regressions inline instead
+        jobs.enqueue_job(db, org_id, "regression", {"regression_run_id": run.id}, key=f"regression:{run.id}", created_by=created_by)
     return run
 
 
