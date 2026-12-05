@@ -1,7 +1,7 @@
 """Database models. Every tenant-owned table carries org_id and is always queried through the request org."""
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -62,3 +62,43 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     org: Mapped[Organization | None] = relationship()
+
+
+class Channel:
+    PHONE = "phone"
+    EMAIL = "email"
+    CHAT = "chat"
+    ALL = (PHONE, EMAIL, CHAT)
+
+
+class Conversation(OrgScoped, Base):
+    __tablename__ = "conversations"
+    __table_args__ = (UniqueConstraint("org_id", "content_hash", name="uq_conversation_content"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    external_id: Mapped[str | None] = mapped_column(String(80))
+    channel: Mapped[str] = mapped_column(String(10), index=True)
+    subject: Mapped[str | None] = mapped_column(String(300))
+    customer_name: Mapped[str | None] = mapped_column(String(120))
+    agent_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    agent_name: Mapped[str | None] = mapped_column(String(120))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    source_format: Mapped[str] = mapped_column(String(10))
+    # reference conversations belong to evaluation datasets and are kept out of production stats
+    is_reference: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    messages: Mapped[list["Message"]] = relationship(order_by="Message.seq", cascade="all, delete-orphan")
+    agent: Mapped[User | None] = relationship()
+
+
+class Message(OrgScoped, Base):
+    __tablename__ = "messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    speaker_role: Mapped[str] = mapped_column(String(10))  # agent | customer | system
+    speaker_name: Mapped[str | None] = mapped_column(String(120))
+    text: Mapped[str] = mapped_column(Text)
+    ts: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
