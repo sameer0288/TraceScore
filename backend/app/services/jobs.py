@@ -23,8 +23,9 @@ from app.services.evaluator import RETRIABLE_CODES, new_evaluation, run_evaluati
 ACTIVE = ("queued", "running")
 
 
-def eval_key(conversation_id: int, config_id: int | None, model: str, prompt_id: int, purpose: str) -> str:
-    target = f"cfg{config_id}" if config_id else f"{model}:p{prompt_id}"
+def eval_key(conversation_id: int, config_id: int | None, model: str, prompt_id: int, purpose: str,
+             criteria_id: int | None = None) -> str:
+    target = f"cfg{config_id}" if config_id else f"{model}:p{prompt_id}:c{criteria_id}"
     return f"eval:{purpose}:{conversation_id}:{target}"
 
 
@@ -36,7 +37,7 @@ def enqueue_evaluation(db: Session, org_id: int, conversation_id: int, *, config
     ev = new_evaluation(org_id, conversation_id, config=config, model=model, prompt_version_id=prompt_version_id,
                         criteria_version_id=criteria_version_id, purpose=purpose, created_by=created_by,
                         batch_id=batch_id, regression_run_id=regression_run_id)
-    key = eval_key(conversation_id, ev.config_id, ev.model, ev.prompt_version_id, purpose)
+    key = eval_key(conversation_id, ev.config_id, ev.model, ev.prompt_version_id, purpose, ev.criteria_version_id)
     if regression_run_id:
         key += f":run{regression_run_id}"
 
