@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models import KbChunk, KbDocument
 from app.services.embeddings import embed_query, embed_texts
 
@@ -20,6 +21,14 @@ OVERLAP_CHARS = 150
 RRF_K = 60
 STOPWORDS = set("""a an and are as at be but by can do for from has have hi hello how i if in is it its me my no not of
 on or our please so that the their them then there this to us was we what when will with you your yes ok thanks thank""".split())
+
+
+def similarity_thresholds() -> tuple[float, float]:
+    """(minimum similarity to count as evidence, similarity that counts as strong evidence).
+    Calibrated per embedder: bge-small scores unrelated text around 0.5, hashed vectors near 0."""
+    if get_settings().embedding_provider == "hash":
+        return 0.08, 0.2
+    return 0.58, 0.72
 
 
 def extract_text(filename: str, data: bytes) -> str:
