@@ -1,10 +1,14 @@
 """Database models. Every tenant-owned table carries org_id and is always queried through the request org."""
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import JSON, Boolean, Computed, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
+
+EMBEDDING_DIM = 384  # BAAI/bge-small-en-v1.5
 
 
 def utcnow() -> datetime:
@@ -102,3 +106,36 @@ class Message(OrgScoped, Base):
     speaker_name: Mapped[str | None] = mapped_column(String(120))
     text: Mapped[str] = mapped_column(Text)
     ts: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class KbDocument(OrgScoped, Base):
+    __tablename__ = "kb_documents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    doc_type: Mapped[str] = mapped_column(String(20))  # policy | faq | product | refund
+    filename: Mapped[str | None] = mapped_column(String(200))
+    content: Mapped[str] = mapped_column(Text)
+    # only active documents count as authorized evidence
+    status: Mapped[str] = mapped_column(String(12), default="active")
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    chunks: Mapped[list["KbChunk"]] = relationship(order_by="KbChunk.chunk_index", cascade="all, delete-orphan", back_populates="document")
+
+
+class KbChunk(OrgScoped, Base):
+    __tablename__ = "kb_chunks"
+    __table_args__ = (
+        Index("ix_kb_chunks_tsv", "tsv", postgresql_using="gin"),
+        Index("ix_kb_chunks_embedding", "embedding", postgresql_using="hnsw",
+              postgresql_ops={"embedding": "vector_cosine_ops"}),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("kb_documents.id", ondelete="CASCADE"), index=True)
+    chunk_index: Mapped[int] = mapped_column(Integer)
+    section: Mapped[str | None] = mapped_column(String(200))
+    text: Mapped[str] = mapped_column(Text)
+    embedding = mapped_column(Vector(EMBEDDING_DIM))
+    tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', coalesce(section, '') || ' ' || text)", persisted=True))
+
+    document: Mapped[KbDocument] = relationship(back_populates="chunks")
