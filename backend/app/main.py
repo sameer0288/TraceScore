@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.db import init_db
-from app.routers import auth, conversations, knowledge, orgs, users
+from app.routers import auth, conversations, knowledge, orgs, users, versions
 
 settings = get_settings()
 
@@ -25,7 +25,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (auth.router, orgs.router, users.router, conversations.router, knowledge.router):
+for r in (auth.router, orgs.router, users.router, conversations.router, knowledge.router, versions.router):
     app.include_router(r)
 
 
