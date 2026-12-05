@@ -13,7 +13,7 @@ import time
 
 from app.config import get_settings
 from app.db import SessionLocal, init_db
-from app.services import jobs
+from app.services import jobs, regression
 
 log = logging.getLogger("worker")
 stop = threading.Event()
@@ -48,6 +48,8 @@ def heartbeat_loop(worker_ids: list[str]) -> None:
             if time.time() - last_sweep > 30:
                 if n := jobs.recover_stale(db):
                     log.warning("recovered %s stale job(s)", n)
+                if n := regression.schedule_due_runs(db):
+                    log.info("started %s scheduled regression run(s)", n)
                 last_sweep = time.time()
         except Exception:
             log.exception("heartbeat error")

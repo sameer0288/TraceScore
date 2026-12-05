@@ -338,3 +338,66 @@ class Review(OrgScoped, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     reviewer: Mapped[User | None] = relationship()
+
+
+class Dataset(OrgScoped, Base):
+    """Reference dataset: conversations with the answer we expect. Kept apart from production data;
+    its conversations are marked is_reference and its evaluations use purpose='regression'."""
+    __tablename__ = "datasets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    items: Mapped[list["DatasetItem"]] = relationship(cascade="all, delete-orphan", order_by="DatasetItem.id")
+
+
+class DatasetItem(OrgScoped, Base):
+    __tablename__ = "dataset_items"
+    __table_args__ = (UniqueConstraint("dataset_id", "conversation_id", name="uq_dataset_conversation"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dataset_id: Mapped[int] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), index=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    label: Mapped[str | None] = mapped_column(String(40))  # scenario type, e.g. policy_violation
+    expected_compliant: Mapped[bool] = mapped_column(Boolean)
+    expected_score: Mapped[float | None]
+    expected_violations: Mapped[list] = mapped_column(JSON, default=list)  # categories, e.g. ["refund"]
+    expected_evidence: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    conversation: Mapped[Conversation] = relationship()
+
+
+class RegressionRun(OrgScoped, Base):
+    __tablename__ = "regression_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dataset_id: Mapped[int] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), index=True)
+    candidate_config_id: Mapped[int] = mapped_column(ForeignKey("eval_configs.id", ondelete="CASCADE"), index=True)
+    baseline_config_id: Mapped[int | None] = mapped_column(ForeignKey("eval_configs.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(12), default="queued")  # queued | running | completed | failed
+    auto_promote: Mapped[bool] = mapped_column(Boolean, default=False)
+    triggered_by: Mapped[str] = mapped_column(String(12), default="manual")  # manual | schedule
+    thresholds: Mapped[dict] = mapped_column(JSON, default=dict)
+    metrics: Mapped[dict | None] = mapped_column(JSON)  # {"candidate": {...}, "baseline": {...}}
+    gate: Mapped[dict | None] = mapped_column(JSON)  # {"passed": bool, "checks": [...]}
+    promoted: Mapped[bool] = mapped_column(Boolean, default=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    dataset: Mapped[Dataset] = relationship()
+    candidate: Mapped[EvalConfig] = relationship(foreign_keys=[candidate_config_id])
+    baseline: Mapped[EvalConfig | None] = relationship(foreign_keys=[baseline_config_id])
+
+
+class Alert(OrgScoped, Base):
+    __tablename__ = "alerts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(40))  # regression_gate_failed | ...
+    severity: Mapped[str] = mapped_column(String(10), default="warning")
+    message: Mapped[str] = mapped_column(Text)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
