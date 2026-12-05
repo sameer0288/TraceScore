@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, Computed, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Computed, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -139,3 +139,66 @@ class KbChunk(OrgScoped, Base):
     tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', coalesce(section, '') || ' ' || text)", persisted=True))
 
     document: Mapped[KbDocument] = relationship(back_populates="chunks")
+
+
+class VersionStatus:
+    DRAFT = "draft"
+    PUBLISHED = "published"
+    ARCHIVED = "archived"
+
+
+class CriteriaVersion(OrgScoped, Base):
+    """A named, versioned set of evaluation criteria. Published versions are immutable,
+    so every historical evaluation can point at exactly the rules it was scored with."""
+    __tablename__ = "criteria_versions"
+    __table_args__ = (UniqueConstraint("org_id", "name", "version", name="uq_criteria_version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    version: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str | None] = mapped_column(Text)
+    # [{key, name, description, weight, pass_threshold (0-100), mandatory}]
+    criteria: Mapped[list] = mapped_column(JSON)
+    overall_pass_threshold: Mapped[float] = mapped_column(default=70.0)
+    status: Mapped[str] = mapped_column(String(12), default=VersionStatus.DRAFT)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PromptVersion(OrgScoped, Base):
+    __tablename__ = "prompt_versions"
+    __table_args__ = (UniqueConstraint("org_id", "name", "version", name="uq_prompt_version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    version: Mapped[int] = mapped_column(Integer)
+    system_prompt: Mapped[str] = mapped_column(Text)
+    user_template: Mapped[str] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12), default=VersionStatus.DRAFT)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EvalConfig(OrgScoped, Base):
+    """Model configuration = provider + model + prompt version + criteria version.
+    Exactly one per org is 'production'; new ones start as 'candidate' and must pass regression."""
+    __tablename__ = "eval_configs"
+    __table_args__ = (
+        Index("uq_one_production_config", "org_id", unique=True, postgresql_where=text("status = 'production'")),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    provider: Mapped[str] = mapped_column(String(20))  # anthropic | mock
+    model: Mapped[str] = mapped_column(String(60))
+    fallback_model: Mapped[str | None] = mapped_column(String(60))
+    effort: Mapped[str | None] = mapped_column(String(10))
+    prompt_version_id: Mapped[int] = mapped_column(ForeignKey("prompt_versions.id"))
+    criteria_version_id: Mapped[int] = mapped_column(ForeignKey("criteria_versions.id"))
+    status: Mapped[str] = mapped_column(String(12), default="candidate")  # candidate | production | retired
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    promoted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    prompt_version: Mapped[PromptVersion] = relationship()
+    criteria_version: Mapped[CriteriaVersion] = relationship()
