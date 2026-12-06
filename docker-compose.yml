@@ -27,7 +27,8 @@ services:
     build: ./backend
     environment: *backend-env
     ports: ["8000:8000"]
-    volumes: [modelcache:/app/.cache]
+    # ./docs mount lets `python -m app.eval_report` write docs/evaluation-results.md into the repo
+    volumes: [modelcache:/app/.cache, ./docs:/docs]
     depends_on:
       db: { condition: service_healthy }
     healthcheck:

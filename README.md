@@ -106,6 +106,11 @@ How TraceScore handles it:
 
 The seeder already contains this run (regression #1), so it is visible right after setup. With an API key, run the same comparison with `Claude Haiku 5.5` vs `Claude Opus 5.5`, or run `python -m app.eval_report --models mock-strict,claude-opus-5-5,claude-haiku-5-5`.
 
+**With real Claude** ([full results](docs/evaluation-results.md)):
+- Both models caught every violation in the 20 scenarios and ignored the prompt injections.
+- Haiku 5.5 is about 45× cheaper than Opus 5.5, but it over-flags compliant conversations (precision 69%) and is less consistent, so the gate blocks it as well.
+- The real run also surfaced a labelling gap: a "compliant" warranty scenario skipped the policy's troubleshooting step, and both models flagged it.
+
 `backend/tests/test_regression.py::test_cheap_model_regression_is_detected_and_promotion_blocked` checks the whole flow end to end.
 
 ---
