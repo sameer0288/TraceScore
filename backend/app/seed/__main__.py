@@ -229,7 +229,7 @@ def main() -> None:
     for ctx in contexts:
         ds = reference_dataset(db, ctx)
         if ctx["spec"].slug == "telvana":
-            # the brief's scenario: the cheaper model is tested against production and blocked...
+            # the cheap-model scenario: the cheaper model is tested against production and blocked...
             run = regression.create_run(db, ctx["org"].id, ds.id, ctx["cheap"], ctx["production"], ctx["staff"][1].id, auto_promote=True, enqueue=False)
             db.commit()
             regression.execute_run(db, run)

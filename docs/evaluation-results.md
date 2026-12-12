@@ -94,4 +94,4 @@ Real models grade tone and resolution much more harshly than the rough expected 
 
 **The engineering scenario with real models**
 
-Haiku 5.5 is about **45× cheaper** than Opus 5.5 ($0.00075 vs $0.034 per evaluation) and twice as fast. It keeps recall, but it over-flags (precision 69% < 75%) and is less consistent. The gate therefore blocks its promotion. The offline `mock-lite` reproduces the brief's exact failure mode, compliant calls on violating conversations (recall 0%), deterministically for CI.
+Haiku 5.5 is about **45× cheaper** than Opus 5.5 ($0.00075 vs $0.034 per evaluation) and twice as fast. It keeps recall, but it over-flags (precision 69% < 75%) and is less consistent. The gate therefore blocks its promotion. The offline `mock-lite` reproduces the dangerous failure mode, compliant calls on violating conversations (recall 0%), deterministically for CI.

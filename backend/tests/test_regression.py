@@ -1,4 +1,4 @@
-"""The engineering scenario from the brief: a cheaper model that marks violating conversations as
+"""The cheap-model scenario: a cheaper model that marks violating conversations as
 compliant must be caught by the reference dataset and blocked from promotion."""
 from app.models import EvalConfig, Organization, RegressionRun, Role
 from app.services import regression

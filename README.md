@@ -2,14 +2,95 @@
 
 **AI quality assurance and compliance for customer support conversations.**
 
-TraceScore reads phone, email and chat transcripts and scores every agent against configurable criteria. It checks each claim the agent made against the company's own policy documents, then lets supervisors review the AI's decisions and measure how reliable the AI is.
+![TraceScore dashboard](docs/screenshots/02-dashboard.png)
 
-Every score can be traced back to:
+## The problem
+
+Support teams handle thousands of phone, email and chat conversations a day, but a human QA team can only listen to a small sample. The mistakes that matter most slip through: an agent promising a 36-month warranty when the policy says 12, quoting the wrong refund window, or asking a customer for their password.
+
+Using an LLM to review every conversation sounds like the fix, but it brings new problems:
+
+- **Can you trust the score?** A bare "72/100" from a model tells a supervisor nothing. Which sentence was wrong, and which policy says so?
+- **Is the model making things up?** LLMs can invent quotes and cite policies that don't exist.
+- **What happens when you switch models?** A cheaper model can cut cost by 98% and quietly start marking violating conversations as compliant. Nobody notices until a customer complains.
+
+TraceScore is built around those three questions. It scores every conversation against configurable criteria, checks each claim the agent made against the company's own policy documents, and lets supervisors review the AI's decisions and measure how reliable the AI is. Every score can be traced back to:
+
 - the transcript quote it came from,
 - the policy section that supports or contradicts it,
 - the prompt version, criteria version and model that produced it.
 
-> Built for the Rockfort IT Infosoft Round 1 assignment. All companies, people, policies and conversations are synthetic.
+Before a cheaper model goes to production, it is tested against a labelled reference set, and promotion is **blocked** if it misses violations the current model catches.
+
+> **Not hosted.** TraceScore is not deployed anywhere; it runs locally with Docker (see [Quick start](#quick-start-5-commands)). The videos and screenshots below are from a local run with the seeded demo data. All companies, people, policies and conversations are synthetic.
+
+---
+
+## Demo videos
+
+A full walkthrough of the app running locally, recorded in three parts on Loom:
+
+- [▶ **Part 1**](https://www.loom.com/share/f1c2e0deeca7431d8e222846c8db965b)
+- [▶ **Part 2**](https://www.loom.com/share/1a65bf8d001c49aa947c8a7c7a7debb9)
+- [▶ **Part 3**](https://www.loom.com/share/ee83074d91e34efa881b5964a57fc0be)
+
+Together they cover roles and org isolation, conversation import, the knowledge base, AI evaluation with fact verification, human review, versioned prompts and criteria, the model playground, regression testing with the quality gate, and observability.
+
+---|---|
+| [▶ Part 1](https://www.loom.com/share/f1c2e0deeca7431d8e222846c8db965b) | Roles and org isolation, dashboard, conversation import, knowledge base |
+| [▶ Part 2](https://www.loom.com/share/1a65bf8d001c49aa947c8a7c7a7debb9) | AI evaluation, fact verification, evidence and human review, versioned prompts and criteria |
+| [▶ Part 3](https://www.loom.com/share/ee83074d91e34efa881b5964a57fc0be) | Model playground, datasets, regression testing and the quality gate, observability and jobs |
+
+---
+
+## Screenshots
+
+### Overview
+
+| | |
+|---|---|
+| ![Login](docs/screenshots/01-login.png) | ![Dashboard](docs/screenshots/02-dashboard.png) |
+| **Sign in.** One-click demo accounts for each of the 5 roles. | **Dashboard.** Quality score, violations, pending reviews, AI↔human agreement, tokens, cost and latency, plus AI quality alerts when a regression run fails the gate. |
+| ![Analytics](docs/screenshots/03-analytics.png) | |
+| **Analytics.** Quality trend, recurring complaints, compliance issues and claim outcomes, filtered by date, channel, criterion and model config. | |
+
+### Conversations and evaluations
+
+| | |
+|---|---|
+| ![Conversations](docs/screenshots/04-conversations.png) | ![Conversation detail](docs/screenshots/05-conversation-detail.png) |
+| **Conversations.** Imported phone, email and chat transcripts (JSON / CSV / TXT). | **Conversation detail.** The transcript with message numbers that evaluations point back to, and every evaluation run on it. |
+| ![Evaluations](docs/screenshots/06-evaluations.png) | ![Evaluation detail](docs/screenshots/07-evaluation-detail.png) |
+| **Evaluations.** Every scored conversation with its result, model and review status. | **Evaluation detail.** Overall score, *why this result*, and per-criterion 1–5 scores, each with the transcript quote and the policy it cites. |
+| ![Fact check](docs/screenshots/07b-fact-check.png) | ![Review queue](docs/screenshots/08-review-queue.png) |
+| **Fact check.** The agent said "36 months"; the warranty policy says 12. The claim is marked *contradicted* with the source cited. | **Review queue.** Violations, low scores, weak evidence and a random sample go to human reviewers, riskiest first. |
+
+### AI configuration
+
+| | |
+|---|---|
+| ![Knowledge base](docs/screenshots/09-knowledge-base.png) | ![Criteria](docs/screenshots/10-criteria.png) |
+| **Knowledge base.** Policy documents per organization, chunked and indexed for hybrid (vector + full-text) search. | **Criteria.** Weights, thresholds and mandatory checks, versioned and immutable once published. |
+| ![Prompts](docs/screenshots/11-prompts.png) | ![Model configs](docs/screenshots/12-model-configs.png) |
+| **Prompts.** Draft → published → archived. Every evaluation stores the prompt version it used. | **Model configs.** Model + prompt + criteria bundles. A candidate must pass a regression run before it can be promoted. |
+
+### AI reliability
+
+| | |
+|---|---|
+| ![Playground](docs/screenshots/13-playground.png) | ![Dataset](docs/screenshots/14-datasets.png) |
+| **Playground.** The same conversation through production and a cheap model side by side. The cheap one calls the false warranty claim *verified* and passes it. | **Datasets.** Hand-labelled reference scenarios with the expected verdict, score and violations. |
+| ![Regression runs](docs/screenshots/15-regression.png) | ![Regression blocked](docs/screenshots/16-regression-blocked.png) |
+| **Regression tests.** Candidate vs production on the reference set, run manually or on a schedule. | **Promotion blocked.** The cheaper model is 98% cheaper but misses every violation (recall 0%), so it cannot be promoted. |
+
+### Operations
+
+| | |
+|---|---|
+| ![Observability](docs/screenshots/17-observability.png) | ![Jobs](docs/screenshots/18-jobs.png) |
+| **Observability.** Every execution: provider, model, prompt, latency per pipeline stage, tokens, cost, errors and injection flags. | **Jobs.** The background queue: batches, retries, cancellation and failed-job recovery. |
+| ![Admin](docs/screenshots/19-admin.png) | |
+| **Users & settings.** Users and roles per organization; a second tab holds review sampling and quality gate thresholds. | |
 
 ---
 
@@ -84,9 +165,9 @@ Every account uses the password **`Demo@12345`**.
 
 ---
 
-## The engineering scenario: a cheaper model that gets compliance wrong
+## Real-world scenario: a cheaper model that gets compliance wrong
 
-> An organization introduces a new AI model that reduces costs but marks several violating conversations as compliant.
+> An organization switches to a new AI model that cuts costs, but it starts marking violating conversations as compliant.
 
 How TraceScore handles it:
 
@@ -192,9 +273,9 @@ frontend/src/
 - **Alembic migrations.** Tables come from `create_all` on startup, under an advisory lock. That is fine for a fresh demo database; real deployments need migrations.
 - **Postgres row-level security.** Isolation is enforced in one central query layer and covered by tests. RLS would be the next layer of defence in depth.
 - **Langfuse/OpenTelemetry, MCP, multi-model consensus.** These are optional bonus items. The built-in trace and observability pages cover the required inspection, and the time went into getting the core flows right.
-- **Audio transcription.** Phone calls are imported as transcripts, as the brief describes.
+- **Audio transcription.** Phone calls are imported as transcripts; speech-to-text is a separate concern.
 - **Streaming responses and the Message Batches API.** Evaluations already run in the background, so per-request latency matters less than reliability.
-- **SSO, password reset, refresh tokens.** Standard work, out of scope for the assignment.
+- **SSO, password reset, refresh tokens.** Standard auth work, left out to focus on the AI evaluation core.
 
 **Known limitations**
 
